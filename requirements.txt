@@ -1,2 +1,2 @@
-ccxt
+telethon
 requests
