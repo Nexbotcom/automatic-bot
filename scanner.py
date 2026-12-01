@@ -3,6 +3,11 @@ from telethon import TelegramClient
 from telethon.sessions import StringSession
 from telethon.tl.functions.account import CheckUsernameRequest
 from telethon.errors import FloodWaitError, UsernameInvalidError
+try:
+    from telethon.errors import UsernamePurchaseAvailableError
+except ImportError:
+    class UsernamePurchaseAvailableError(Exception):
+        pass
 
 API_ID = int(os.environ["API_ID"])
 API_HASH = os.environ["API_HASH"]
@@ -67,7 +72,7 @@ async def main():
     await client.start()
     custom = load_custom()
     notify(f"Scanner started. Custom words: {len(custom)}")
-    checked = free = errors = streak = 0
+    checked = free = errors = streak = fragment = 0
     for w in candidates(custom):
         try:
             ok = await client(CheckUsernameRequest(w))
@@ -79,8 +84,13 @@ async def main():
         except FloodWaitError as e:
             notify(f"Flood wait {e.seconds}s, pausing")
             await asyncio.sleep(e.seconds + 5)
+    
         except UsernameInvalidError:
             pass
+        except UsernamePurchaseAvailableError:
+            checked += 1
+            streak = 0
+            fragment += 1
 
         except Exception as e:
             errors += 1
