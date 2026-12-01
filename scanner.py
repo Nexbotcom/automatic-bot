@@ -12,6 +12,12 @@ CHAT_ID = os.environ["CHAT_ID"]
 MIN_LEN = int(os.getenv("MIN_LEN", 5))
 MAX_LEN = int(os.getenv("MAX_LEN", 6))
 
+C = "bcdfghjklmnprstvwxyz"
+SOFT = "bdfgklmnprstvz"
+V = "aeiou"
+ENDINGS = ["ly", "io", "fy", "ex", "ix", "ox", "on", "ia", "ro", "to", "go", "ta", "ra", "ix", "us", "or"]
+PATTERNS = ["cvcvc", "cvccv", "ccvcv", "cvcv", "vcvcv", "cvcvcv", "cvccvc", "ccvccv"]
+
 def notify(text):
     try:
         requests.post(
@@ -20,56 +26,73 @@ def notify(text):
     except Exception as e:
         print("notify failed", e)
 
-
-WORDLIST_URL = "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt"
-
-def clean(words):
-    return [w for w in words
-            if w.isalpha() and w.isascii() and MIN_LEN <= len(w) <= MAX_LEN]
-
-def load_words():
-    custom = []
+def load_custom():
     try:
         with open("words.txt") as f:
-            custom = clean(w.strip().lower() for w in f)
+            return [w.strip().lower() for w in f
+                    if w.strip().isalpha() and w.strip().isascii()]
     except FileNotFoundError:
-        pass
-    big = []
-    try:
-        r = requests.get(WORDLIST_URL, timeout=60)
-        big = clean(w.strip().lower() for w in r.text.splitlines())
-    except Exception as e:
-        print("wordlist download failed", e)
-    seen = set(custom)
-    big = [w for w in set(big) if w not in seen]
-    random.shuffle(big)
-    return custom + big
+        return []
 
+def from_pattern():
+    p = random.choice(PATTERNS)
+    return "".join(random.choice(SOFT if ch == "c" else V) if ch != "c"
+                   else random.choice(C) for ch in p)
 
+def from_custom(custom):
+    if len(custom) < 2:
+        return from_pattern()
+    a, b = random.choice(custom), random.choice(custom)
+    mode = random.random()
+    if mode < 0.4:
+        return a[:random.randint(2, 3)] + b[-random.randint(2, 3):]
+    if mode < 0.7:
+        return a[:random.randint(3, 4)] + random.choice(ENDINGS)
+    return random.choice(C) + a[1:] if len(a) >= MIN_LEN else a + random.choice(V)
 
+def candidates(custom):
+    seen = set()
+    for w in custom:
+        if MIN_LEN <= len(w) <= MAX_LEN:
+            seen.add(w)
+            yield w
+    while True:
+        w = from_pattern() if random.random() < 0.6 else from_custom(custom)
+        if MIN_LEN <= len(w) <= MAX_LEN and w.isalpha() and w not in seen:
+            seen.add(w)
+            yield w
 
 async def main():
     client = TelegramClient(StringSession(SESSION), API_ID, API_HASH)
     await client.start()
-    words = load_words()
-    notify(f"Scanner started: {len(words)} words")
-    free = 0
-    for i, w in enumerate(words, 1):
+    custom = load_custom()
+    notify(f"Scanner started. Custom words: {len(custom)}")
+    checked = free = errors = streak = 0
+    for w in candidates(custom):
         try:
             ok = await client(CheckUsernameRequest(w))
+            checked += 1
+            streak = 0
             if ok:
                 free += 1
                 notify(f"FREE: @{w}")
         except FloodWaitError as e:
-            print("flood wait", e.seconds)
+            notify(f"Flood wait {e.seconds}s, pausing")
             await asyncio.sleep(e.seconds + 5)
         except UsernameInvalidError:
             pass
+
         except Exception as e:
-            print("error", w, e)
-        if i % 500 == 0:
-            notify(f"Progress {i}/{len(words)}, free so far: {free}")
+            errors += 1
+            streak += 1
+            print("error", w, type(e).__name__, str(e))
+            if errors <= 3:
+                notify(f"Error on {w}: {type(e).__name__}: {str(e)[:200]}")
+            if streak >= 10:
+                await asyncio.sleep(60)
+                
+        if checked and checked % 500 == 0:
+            notify(f"Checked {checked}, free {free}, errors {errors}")
         await asyncio.sleep(random.uniform(2.5, 4.5))
-    notify(f"Done. Free found: {free}")
 
 asyncio.run(main())
