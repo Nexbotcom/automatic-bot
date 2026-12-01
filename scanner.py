@@ -103,6 +103,6 @@ async def main():
                 
         if checked and checked % 500 == 0:
             notify(f"Checked {checked}, free {free}, errors {errors}")
-        await asyncio.sleep(random.uniform(2.5, 4.5))
+        await asyncio.sleep(random.uniform(8, 14))
 
 asyncio.run(main())
