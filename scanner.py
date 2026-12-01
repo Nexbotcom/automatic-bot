@@ -20,17 +20,38 @@ def notify(text):
     except Exception as e:
         print("notify failed", e)
 
-def load_words():
-    with open("words.txt") as f:
-        words = {w.strip().lower() for w in f}
+
+WORDLIST_URL = "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt"
+
+def clean(words):
     return [w for w in words
             if w.isalpha() and w.isascii() and MIN_LEN <= len(w) <= MAX_LEN]
+
+def load_words():
+    custom = []
+    try:
+        with open("words.txt") as f:
+            custom = clean(w.strip().lower() for w in f)
+    except FileNotFoundError:
+        pass
+    big = []
+    try:
+        r = requests.get(WORDLIST_URL, timeout=60)
+        big = clean(w.strip().lower() for w in r.text.splitlines())
+    except Exception as e:
+        print("wordlist download failed", e)
+    seen = set(custom)
+    big = [w for w in set(big) if w not in seen]
+    random.shuffle(big)
+    return custom + big
+
+
+
 
 async def main():
     client = TelegramClient(StringSession(SESSION), API_ID, API_HASH)
     await client.start()
     words = load_words()
-    random.shuffle(words)
     notify(f"Scanner started: {len(words)} words")
     free = 0
     for i, w in enumerate(words, 1):
