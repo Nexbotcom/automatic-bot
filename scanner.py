@@ -24,8 +24,9 @@ ONSETS = ["b","br","c","ch","d","dr","f","fl","g","gr","h","j","k","kr",
           "tr","v","w","z"]
 VOW = ["a","e","i","o","u","ai","ea","oo","io","ou"]
 CODAS = ["","","n","r","l","x","m","s","k","t"]
-SUFFIXES = ["ly","io","fy","ex","ix","on","ia","ro","to","go","ra","us",
-            "or","ify","ora","ium","eo","ova","ia"]
+
+SUFFIXES = ["io","ex","on","ia","ro","to","go","ra","us","or","eo",
+            "ova","ora","ium","ar","en","el","an","is","um","ix","ol"]
 
 VOWELS = set("aeiou")
 GOOD_ENDINGS = ("io","ly","fy","ex","ix","on","ia","ro","to","go","ra",
